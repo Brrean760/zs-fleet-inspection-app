@@ -359,6 +359,9 @@ export default function App() {
             + Add Vehicle
           </button>
         )}
+      </div>
+    </div>
+  );
 
 
   // ── VIEW: CONFIRMED ───────────────────────────────────────────────────────────
