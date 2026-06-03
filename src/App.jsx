@@ -360,50 +360,6 @@ export default function App() {
           </button>
         )}
 
-        {/* ── Fleet Inspection Checklist ── */}
-        <SecHead
-          label="Fleet Inspection"
-          count={clDone > 0 ? `${clDone}/${CHECKLIST.length}` : null}
-          showCheckAll={!allClChecked}
-          onCheckAll={checkAllChecklist}
-        />
-
-        {CHECKLIST.map(item => (
-          <CheckRow key={item.id} label={item.label} checked={!!clChecks[item.id]} onToggle={() => setClChecks(p => ({ ...p, [item.id]: !p[item.id] }))} />
-        ))}
-
-        {/* ── Concerns / Notes ── */}
-        <div style={{ ...slBase, margin: "26px 0 10px" }}>Concerns / Notes</div>
-        <textarea
-          style={{ ...inp, height: 100, resize: "none", lineHeight: 1.65 }}
-          placeholder="Damage, unsafe item, vehicle not checked, customer items, anything unusual…"
-          value={notes}
-          onChange={e => setNotes(e.target.value)}
-        />
-
-        {/* ── Status summary ── */}
-        <div style={{ ...card, padding: "13px 16px", margin: "20px 0 12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: 14, color: muted2 }}>
-            <span style={{ color: allVChecked  ? green : text }}>{vDone}/{vehicles.length}</span>
-            {" vehicles · "}
-            <span style={{ color: allClChecked ? green : text }}>{clDone}/{CHECKLIST.length}</span>
-            {" items"}
-          </div>
-          <div style={{ fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 6, background: allPassed ? green + "18" : orange + "18", color: allPassed ? green : orange, letterSpacing: "0.04em", textTransform: "uppercase" }}>
-            {allPassed ? "Passes" : "Needs Review"}
-          </div>
-        </div>
-
-        {submitErr && !showModal && (
-          <div style={{ background: "#180000", border: `1px solid ${red}28`, borderRadius: 10, padding: "12px 14px", marginBottom: 12 }}>
-            <div style={{ fontSize: 15, color: red, fontWeight: 500 }}>Submission failed. Please try again.</div>
-          </div>
-        )}
-
-        <PrimaryBtn label="Submit Fleet Inspection" loading={submitting} onClick={handleSubmit} />
-      </div>
-    </div>
-  );
 
   // ── VIEW: CONFIRMED ───────────────────────────────────────────────────────────
   if (view === "confirmed") return (
