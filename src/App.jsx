@@ -36,7 +36,190 @@ const lsGet = (k, fb) => { try { const v = localStorage.getItem(k); return v ? J
 const lsSet = (k, v)  => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const lsStr = (k, fb = "") => { try { return localStorage.getItem(k) || fb; } catch { return fb; } };
 
-// ── Component ─────────────────────────────────────────────────────────────────
+// ── Design tokens — module-level so sub-components never need props for them ──
+const bg     = "#080808";
+const surf   = "#101010";
+const surf2  = "#161616";
+const bdr    = "#1d1d1d";
+const text   = "#f0f0f0";
+const muted  = "#404040";
+const muted2 = "#888";
+const green  = "#22c55e";
+const orange = "#f97316";
+const red    = "#ef4444";
+const font   = "'Inter Tight', 'Helvetica Neue', sans-serif";
+
+// ── Style constants — same reason ─────────────────────────────────────────────
+const shell  = { fontFamily: font, background: bg, minHeight: "100vh", color: text, maxWidth: 480, margin: "0 auto", paddingBottom: 64 };
+const card   = { background: surf, border: `1px solid ${bdr}`, borderRadius: 12 };
+const inp    = { width: "100%", background: surf, border: `1px solid ${bdr}`, borderRadius: 10, padding: "12px 14px", color: text, fontSize: 15, fontFamily: font, boxSizing: "border-box", outline: "none" };
+const topBar = { padding: "14px 16px", borderBottom: `1px solid ${bdr}`, display: "flex", alignItems: "center", gap: 10, position: "sticky", top: 0, background: bg, zIndex: 10 };
+const slBase = { fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: muted2 };
+
+// ── Sub-components — ALL defined outside App() so React never remounts them ───
+//    Defining components inside a parent function causes React to treat them as
+//    a brand-new type on every render, triggering unmount→remount and resetting
+//    scroll position, textarea focus, and cursor. Moving them here fixes that.
+
+function Header({ onBack, title, sub, right }) {
+  return (
+    <div style={topBar}>
+      {onBack
+        ? <button onClick={onBack} style={{ background: "none", border: "none", color: muted2, fontSize: 15, cursor: "pointer", padding: "4px 2px", flexShrink: 0, fontFamily: font }}>← Back</button>
+        : <div style={{ width: 44 }} />}
+      <div style={{ flex: 1, textAlign: "center", overflow: "hidden" }}>
+        <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
+        {sub && <div style={{ fontSize: 11, color: muted2, marginTop: 1 }}>{sub}</div>}
+      </div>
+      <div style={{ flexShrink: 0 }}>
+        {right ?? <div style={{ width: 44 }} />}
+      </div>
+    </div>
+  );
+}
+
+function SecHead({ label, count, showCheckAll, onCheckAll }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "26px 0 10px" }}>
+      <div style={slBase}>
+        {label}
+        {count != null && (
+          <span style={{ color: green, marginLeft: 8, letterSpacing: 0, fontWeight: 800 }}>{count}</span>
+        )}
+      </div>
+      {showCheckAll && (
+        <button onClick={onCheckAll} style={{ padding: "6px 13px", background: "transparent", color: green, border: `1px solid ${green}38`, borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: font, whiteSpace: "nowrap", flexShrink: 0 }}>
+          Check All
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CheckRow({ label, checked, onToggle }) {
+  return (
+    <div onClick={onToggle} style={{ display: "flex", alignItems: "center", gap: 14, padding: "13px 15px", background: checked ? "#061206" : surf, border: `1px solid ${checked ? green + "28" : bdr}`, borderRadius: 11, marginBottom: 7, cursor: "pointer", transition: "background 0.15s, border-color 0.15s" }}>
+      <div style={{ width: 24, height: 24, borderRadius: 7, flexShrink: 0, border: `2px solid ${checked ? green : bdr}`, background: checked ? green : "transparent", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.15s" }}>
+        {checked && <span style={{ color: "#fff", fontSize: 13, fontWeight: 800 }}>✓</span>}
+      </div>
+      <span style={{ fontSize: 15, color: checked ? green : text, lineHeight: 1.4, transition: "color 0.15s" }}>{label}</span>
+    </div>
+  );
+}
+
+function ModalCheckRow({ label, checked, onToggle }) {
+  return (
+    <div onClick={onToggle} style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px 18px", background: checked ? "#061206" : bg, border: `1px solid ${checked ? green + "30" : bdr}`, borderRadius: 13, marginBottom: 9, cursor: "pointer", transition: "background 0.15s, border-color 0.15s" }}>
+      <div style={{ width: 30, height: 30, borderRadius: 9, flexShrink: 0, border: `2.5px solid ${checked ? green : bdr}`, background: checked ? green : "transparent", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.15s" }}>
+        {checked && <span style={{ color: "#fff", fontSize: 15, fontWeight: 800 }}>✓</span>}
+      </div>
+      <span style={{ fontSize: 17, color: checked ? green : text, lineHeight: 1.4, transition: "color 0.15s" }}>{label}</span>
+    </div>
+  );
+}
+
+function PrimaryBtn({ label, onClick, loading, mt }) {
+  return (
+    <button
+      onClick={loading ? undefined : onClick}
+      style={{ display: "block", width: "100%", padding: "16px 20px", background: loading ? surf2 : text, color: loading ? muted : "#000", border: "none", borderRadius: 11, fontSize: 16, fontWeight: 700, cursor: loading ? "not-allowed" : "pointer", fontFamily: font, opacity: loading ? 0.6 : 1, marginTop: mt || 0, letterSpacing: "-0.01em" }}
+    >
+      {loading ? "Submitting…" : label}
+    </button>
+  );
+}
+
+// QuickCompleteModal is the critical component to keep outside App().
+// It has a scrollable inner div and a textarea — both lose their state
+// (scroll position, cursor, focus) on unmount. By living at module scope,
+// React recognises it as the same component type across re-renders and
+// simply updates its props instead of unmounting it.
+function QuickCompleteModal({
+  vehicles, fleet,
+  clChecks, setClChecks,
+  notes, setNotes,
+  clDone, allPassed,
+  submitErr, submitting,
+  setShowModal, setSubmitErr,
+  handleSubmit,
+}) {
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: "16px" }}>
+      <div style={{ background: surf, border: `1px solid ${bdr}`, borderRadius: 20, width: "100%", maxWidth: 600, maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+
+        {/* Header */}
+        <div style={{ padding: "22px 26px 18px", borderBottom: `1px solid ${bdr}`, flexShrink: 0 }}>
+          <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.02em", color: text }}>Confirm Fleet Inspection</div>
+          <div style={{ fontSize: 14, color: muted2, marginTop: 5 }}>
+            {vehicles.length} vehicle{vehicles.length !== 1 ? "s" : ""} checked · {fleet?.name}
+          </div>
+        </div>
+
+        {/* Scrollable body — scroll position stable because component never remounts */}
+        <div style={{ flex: 1, overflowY: "auto", padding: "0 26px" }}>
+          <div style={{ ...slBase, margin: "20px 0 12px" }}>Fleet Inspection</div>
+
+          {CHECKLIST.map(item => (
+            <ModalCheckRow
+              key={item.id}
+              label={item.label}
+              checked={!!clChecks[item.id]}
+              onToggle={() => setClChecks(p => ({ ...p, [item.id]: !p[item.id] }))}
+            />
+          ))}
+
+          <div style={{ ...slBase, margin: "22px 0 12px" }}>Concerns / Notes</div>
+          {/* textarea focus/cursor stable because component never remounts */}
+          <textarea
+            style={{ ...inp, height: 96, resize: "none", lineHeight: 1.65, fontSize: 16, borderRadius: 12 }}
+            placeholder="Damage, unsafe item, vehicle not checked, customer items, anything unusual…"
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+          />
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "16px 0 4px" }}>
+            <div style={{ fontSize: 14, color: muted2 }}>
+              <span style={{ color: clDone === CHECKLIST.length ? green : text }}>{clDone}/{CHECKLIST.length}</span> items
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 700, padding: "4px 11px", borderRadius: 7, background: allPassed ? green + "18" : orange + "18", color: allPassed ? green : orange, letterSpacing: "0.04em", textTransform: "uppercase" }}>
+              {allPassed ? "Passes" : "Needs Review"}
+            </div>
+          </div>
+
+          <div style={{ height: 8 }} />
+        </div>
+
+        {/* Footer */}
+        <div style={{ padding: "16px 26px 22px", borderTop: `1px solid ${bdr}`, flexShrink: 0 }}>
+          {submitErr && (
+            <div style={{ background: "#180000", border: `1px solid ${red}28`, borderRadius: 10, padding: "13px 16px", marginBottom: 14 }}>
+              <div style={{ fontSize: 15, color: red, fontWeight: 500 }}>Submission failed. Please try again.</div>
+            </div>
+          )}
+          <div style={{ display: "flex", gap: 12 }}>
+            <button
+              onClick={() => { setShowModal(false); setSubmitErr(false); }}
+              disabled={submitting}
+              style={{ flex: "0 0 110px", padding: "15px 10px", background: "transparent", color: submitting ? muted : muted2, border: `1px solid ${bdr}`, borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: submitting ? "not-allowed" : "pointer", fontFamily: font }}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSubmit}
+              disabled={submitting}
+              style={{ flex: 1, padding: "15px 20px", background: submitting ? surf2 : text, color: submitting ? muted : "#000", border: "none", borderRadius: 12, fontSize: 16, fontWeight: 700, cursor: submitting ? "not-allowed" : "pointer", fontFamily: font, letterSpacing: "-0.01em" }}
+            >
+              {submitting ? "Submitting…" : "Submit Fleet Inspection"}
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+// ── App — only state, derived values, actions, and views live here ─────────────
 export default function App() {
   const [view,       setView]       = useState("home");
   const [fleets,     setFleets]     = useState(() => lsGet("zs_fleets", [SEED_FLEET]));
@@ -49,7 +232,7 @@ export default function App() {
   const [newVLabel,  setNewVLabel]  = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitErr,  setSubmitErr]  = useState(false);
-  const [showModal,  setShowModal]  = useState(false); // Quick Complete modal
+  const [showModal,  setShowModal]  = useState(false);
 
   // ── Derived state ─────────────────────────────────────────────────────────────
   const vehicles     = fleet?.vehicles ?? [];
@@ -75,7 +258,6 @@ export default function App() {
   const checkAllVehicles  = () => setVChecks(Object.fromEntries(vehicles.map(v => [v.id, true])));
   const checkAllChecklist = () => setClChecks(Object.fromEntries(CHECKLIST.map(i => [i.id, true])));
 
-  // Quick Complete: auto-check all vehicles then open the modal
   const handleQuickComplete = () => {
     checkAllVehicles();
     setSubmitErr(false);
@@ -129,163 +311,6 @@ export default function App() {
     }
   };
 
-  // ── Design tokens ─────────────────────────────────────────────────────────────
-  const bg     = "#080808";
-  const surf   = "#101010";
-  const surf2  = "#161616";
-  const bdr    = "#1d1d1d";
-  const text   = "#f0f0f0";
-  const muted  = "#404040";
-  const muted2 = "#888";
-  const green  = "#22c55e";
-  const orange = "#f97316";
-  const red    = "#ef4444";
-  const font   = "'Inter Tight', 'Helvetica Neue', sans-serif";
-
-  // ── Style helpers ─────────────────────────────────────────────────────────────
-  const shell  = { fontFamily: font, background: bg, minHeight: "100vh", color: text, maxWidth: 480, margin: "0 auto", paddingBottom: 64 };
-  const card   = { background: surf, border: `1px solid ${bdr}`, borderRadius: 12 };
-  const inp    = { width: "100%", background: surf, border: `1px solid ${bdr}`, borderRadius: 10, padding: "12px 14px", color: text, fontSize: 15, fontFamily: font, boxSizing: "border-box", outline: "none" };
-  const topBar = { padding: "14px 16px", borderBottom: `1px solid ${bdr}`, display: "flex", alignItems: "center", gap: 10, position: "sticky", top: 0, background: bg, zIndex: 10 };
-  const slBase = { fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: muted2 };
-
-  // ── Shared components ─────────────────────────────────────────────────────────
-
-  // Header: accepts an optional `right` slot for the Quick Complete button
-  const Header = ({ onBack, title, sub, right }) => (
-    <div style={topBar}>
-      {onBack
-        ? <button onClick={onBack} style={{ background: "none", border: "none", color: muted2, fontSize: 15, cursor: "pointer", padding: "4px 2px", flexShrink: 0, fontFamily: font }}>← Back</button>
-        : <div style={{ width: 44 }} />}
-      <div style={{ flex: 1, textAlign: "center", overflow: "hidden" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-        {sub && <div style={{ fontSize: 11, color: muted2, marginTop: 1 }}>{sub}</div>}
-      </div>
-      <div style={{ flexShrink: 0 }}>
-        {right ?? <div style={{ width: 44 }} />}
-      </div>
-    </div>
-  );
-
-  // Section header with optional count and "Check All" button
-  const SecHead = ({ label, count, showCheckAll, onCheckAll }) => (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "26px 0 10px" }}>
-      <div style={slBase}>
-        {label}
-        {count != null && (
-          <span style={{ color: green, marginLeft: 8, letterSpacing: 0, fontWeight: 800 }}>{count}</span>
-        )}
-      </div>
-      {showCheckAll && (
-        <button onClick={onCheckAll} style={{ padding: "6px 13px", background: "transparent", color: green, border: `1px solid ${green}38`, borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: font, whiteSpace: "nowrap", flexShrink: 0 }}>
-          Check All
-        </button>
-      )}
-    </div>
-  );
-
-  // Standard checkbox row — used on the main inspect page
-  const CheckRow = ({ label, checked, onToggle }) => (
-    <div onClick={onToggle} style={{ display: "flex", alignItems: "center", gap: 14, padding: "13px 15px", background: checked ? "#061206" : surf, border: `1px solid ${checked ? green + "28" : bdr}`, borderRadius: 11, marginBottom: 7, cursor: "pointer", transition: "background 0.15s, border-color 0.15s" }}>
-      <div style={{ width: 24, height: 24, borderRadius: 7, flexShrink: 0, border: `2px solid ${checked ? green : bdr}`, background: checked ? green : "transparent", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.15s" }}>
-        {checked && <span style={{ color: "#fff", fontSize: 13, fontWeight: 800 }}>✓</span>}
-      </div>
-      <span style={{ fontSize: 15, color: checked ? green : text, lineHeight: 1.4, transition: "color 0.15s" }}>{label}</span>
-    </div>
-  );
-
-  // Larger checkbox row — used inside the Quick Complete modal (iPad-optimized)
-  const ModalCheckRow = ({ label, checked, onToggle }) => (
-    <div onClick={onToggle} style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px 18px", background: checked ? "#061206" : bg, border: `1px solid ${checked ? green + "30" : bdr}`, borderRadius: 13, marginBottom: 9, cursor: "pointer", transition: "background 0.15s, border-color 0.15s" }}>
-      <div style={{ width: 30, height: 30, borderRadius: 9, flexShrink: 0, border: `2.5px solid ${checked ? green : bdr}`, background: checked ? green : "transparent", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.15s" }}>
-        {checked && <span style={{ color: "#fff", fontSize: 15, fontWeight: 800 }}>✓</span>}
-      </div>
-      <span style={{ fontSize: 17, color: checked ? green : text, lineHeight: 1.4, transition: "color 0.15s" }}>{label}</span>
-    </div>
-  );
-
-  const PrimaryBtn = ({ label, onClick, loading, mt }) => (
-    <button onClick={loading ? undefined : onClick} style={{ display: "block", width: "100%", padding: "16px 20px", background: loading ? surf2 : text, color: loading ? muted : "#000", border: "none", borderRadius: 11, fontSize: 16, fontWeight: 700, cursor: loading ? "not-allowed" : "pointer", fontFamily: font, opacity: loading ? 0.6 : 1, marginTop: mt || 0, letterSpacing: "-0.01em" }}>
-      {loading ? "Submitting…" : label}
-    </button>
-  );
-
-  // ── Quick Complete modal ───────────────────────────────────────────────────────
-  const QuickCompleteModal = () => (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: "16px" }}>
-      <div style={{ background: surf, border: `1px solid ${bdr}`, borderRadius: 20, width: "100%", maxWidth: 600, maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-
-        {/* Modal header */}
-        <div style={{ padding: "22px 26px 18px", borderBottom: `1px solid ${bdr}`, flexShrink: 0 }}>
-          <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.02em", color: text }}>Confirm Fleet Inspection</div>
-          <div style={{ fontSize: 14, color: muted2, marginTop: 5 }}>
-            {vehicles.length} vehicle{vehicles.length !== 1 ? "s" : ""} checked · {fleet?.name}
-          </div>
-        </div>
-
-        {/* Scrollable body */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "0 26px" }}>
-          <div style={{ ...slBase, margin: "20px 0 12px" }}>Fleet Inspection</div>
-
-          {CHECKLIST.map(item => (
-            <ModalCheckRow
-              key={item.id}
-              label={item.label}
-              checked={!!clChecks[item.id]}
-              onToggle={() => setClChecks(p => ({ ...p, [item.id]: !p[item.id] }))}
-            />
-          ))}
-
-          <div style={{ ...slBase, margin: "22px 0 12px" }}>Concerns / Notes</div>
-          <textarea
-            style={{ ...inp, height: 96, resize: "none", lineHeight: 1.65, fontSize: 16, borderRadius: 12 }}
-            placeholder="Damage, unsafe item, vehicle not checked, customer items, anything unusual…"
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-          />
-
-          {/* Live status inside modal */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "16px 0 4px" }}>
-            <div style={{ fontSize: 14, color: muted2 }}>
-              <span style={{ color: clDone === CHECKLIST.length ? green : text }}>{clDone}/{CHECKLIST.length}</span> items
-            </div>
-            <div style={{ fontSize: 12, fontWeight: 700, padding: "4px 11px", borderRadius: 7, background: allPassed ? green + "18" : orange + "18", color: allPassed ? green : orange, letterSpacing: "0.04em", textTransform: "uppercase" }}>
-              {allPassed ? "Passes" : "Needs Review"}
-            </div>
-          </div>
-
-          <div style={{ height: 8 }} />
-        </div>
-
-        {/* Modal footer */}
-        <div style={{ padding: "16px 26px 22px", borderTop: `1px solid ${bdr}`, flexShrink: 0 }}>
-          {submitErr && (
-            <div style={{ background: "#180000", border: `1px solid ${red}28`, borderRadius: 10, padding: "13px 16px", marginBottom: 14 }}>
-              <div style={{ fontSize: 15, color: red, fontWeight: 500 }}>Submission failed. Please try again.</div>
-            </div>
-          )}
-          <div style={{ display: "flex", gap: 12 }}>
-            <button
-              onClick={() => { setShowModal(false); setSubmitErr(false); }}
-              disabled={submitting}
-              style={{ flex: "0 0 110px", padding: "15px 10px", background: "transparent", color: submitting ? muted : muted2, border: `1px solid ${bdr}`, borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: submitting ? "not-allowed" : "pointer", fontFamily: font }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              style={{ flex: 1, padding: "15px 20px", background: submitting ? surf2 : text, color: submitting ? muted : "#000", border: "none", borderRadius: 12, fontSize: 16, fontWeight: 700, cursor: submitting ? "not-allowed" : "pointer", fontFamily: font, letterSpacing: "-0.01em" }}
-            >
-              {submitting ? "Submitting…" : "Submit Fleet Inspection"}
-            </button>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  );
-
   // ── VIEW: HOME ────────────────────────────────────────────────────────────────
   if (view === "home") return (
     <div style={shell}>
@@ -296,10 +321,19 @@ export default function App() {
       </div>
       <div style={{ padding: "0 20px" }}>
         <div style={{ ...slBase, margin: "24px 0 10px" }}>Technician Name</div>
-        <input style={inp} placeholder="Your name..." value={tech} onChange={e => { setTech(e.target.value); localStorage.setItem("zs_tech", e.target.value); }} />
+        <input
+          style={inp}
+          placeholder="Your name..."
+          value={tech}
+          onChange={e => { setTech(e.target.value); localStorage.setItem("zs_tech", e.target.value); }}
+        />
         <div style={{ ...slBase, margin: "24px 0 10px" }}>Fleet Account</div>
         {fleets.map(f => (
-          <div key={f.id} onClick={() => { if (!tech.trim()) return alert("Enter your name first."); startInspection(f); }} style={{ ...card, padding: "15px 16px", marginBottom: 8, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div
+            key={f.id}
+            onClick={() => { if (!tech.trim()) return alert("Enter your name first."); startInspection(f); }}
+            style={{ ...card, padding: "15px 16px", marginBottom: 8, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}
+          >
             <div>
               <div style={{ fontSize: 15, fontWeight: 600 }}>{f.name}</div>
               <div style={{ fontSize: 13, color: muted2, marginTop: 3 }}>{f.vehicles.length} vehicles</div>
@@ -315,8 +349,25 @@ export default function App() {
   if (view === "inspect") return (
     <div style={shell}>
 
-      {/* Quick Complete modal — rendered above everything */}
-      {showModal && <QuickCompleteModal />}
+      {/* Modal rendered here — stable identity because QuickCompleteModal is
+          defined at module scope, not re-created inside App on each render */}
+      {showModal && (
+        <QuickCompleteModal
+          vehicles={vehicles}
+          fleet={fleet}
+          clChecks={clChecks}
+          setClChecks={setClChecks}
+          notes={notes}
+          setNotes={setNotes}
+          clDone={clDone}
+          allPassed={allPassed}
+          submitErr={submitErr}
+          submitting={submitting}
+          setShowModal={setShowModal}
+          setSubmitErr={setSubmitErr}
+          handleSubmit={handleSubmit}
+        />
+      )}
 
       <Header
         onBack={() => setView("home")}
@@ -341,28 +392,37 @@ export default function App() {
           showCheckAll={!allVChecked}
           onCheckAll={checkAllVehicles}
         />
-
         {vehicles.map(v => (
-          <CheckRow key={v.id} label={v.label} checked={!!vChecks[v.id]} onToggle={() => setVChecks(p => ({ ...p, [v.id]: !p[v.id] }))} />
+          <CheckRow
+            key={v.id}
+            label={v.label}
+            checked={!!vChecks[v.id]}
+            onToggle={() => setVChecks(p => ({ ...p, [v.id]: !p[v.id] }))}
+          />
         ))}
-
         {addMode ? (
           <div style={{ ...card, padding: "14px", marginTop: 4, marginBottom: 8 }}>
-            <input autoFocus style={{ ...inp, marginBottom: 10 }} placeholder="Vehicle label (e.g. Truck #11)" value={newVLabel} onChange={e => setNewVLabel(e.target.value)} onKeyDown={e => e.key === "Enter" && addVehicle()} />
+            <input
+              autoFocus
+              style={{ ...inp, marginBottom: 10 }}
+              placeholder="Vehicle label (e.g. Truck #11)"
+              value={newVLabel}
+              onChange={e => setNewVLabel(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && addVehicle()}
+            />
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={addVehicle} disabled={!newVLabel.trim()} style={{ flex: 1, padding: "11px", fontFamily: font, background: newVLabel.trim() ? text : surf2, color: newVLabel.trim() ? "#000" : muted, border: "none", borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: newVLabel.trim() ? "pointer" : "not-allowed" }}>Add</button>
               <button onClick={() => { setAddMode(false); setNewVLabel(""); }} style={{ flex: 1, padding: "11px", fontFamily: font, background: "transparent", color: muted2, border: `1px solid ${bdr}`, borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
             </div>
           </div>
-        ) : (
+         ) : (
           <button onClick={() => setAddMode(true)} style={{ display: "block", width: "100%", marginTop: 4, padding: "12px 16px", background: "transparent", color: muted2, border: `1px solid ${bdr}`, borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: font }}>
             + Add Vehicle
           </button>
         )}
       </div>
     </div>
-  );
-
+  );       
 
   // ── VIEW: CONFIRMED ───────────────────────────────────────────────────────────
   if (view === "confirmed") return (
@@ -377,7 +437,10 @@ export default function App() {
           {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
         </div>
         <div style={{ width: "100%", maxWidth: 340 }}>
-          <PrimaryBtn label="Start New Inspection" onClick={() => { setFleet(null); setVChecks({}); setClChecks({}); setNotes(""); setSubmitErr(false); setShowModal(false); setView("home"); }} />
+          <PrimaryBtn
+            label="Start New Inspection"
+            onClick={() => { setFleet(null); setVChecks({}); setClChecks({}); setNotes(""); setSubmitErr(false); setShowModal(false); setView("home"); }}
+          />
         </div>
       </div>
     </div>
